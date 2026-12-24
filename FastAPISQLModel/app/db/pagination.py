@@ -1,5 +1,5 @@
 import math
-from sqlalchemy import func
+from sqlalchemy import func, select
 
 
 class Page(object):
@@ -29,11 +29,6 @@ def paginate(query, db, model, page, page_size) -> Page:
     statement = query.limit(page_size).offset((page - 1) * page_size)
     results = db.exec(statement)
     items = results.all()
-    # We remove the ordering of the query since
-    # it doesn't matter for getting a count and
-    # might have performance implications
-    # as discussed on this Flask-SqlAlchemy issue
-    # https://github.com/mitsuhiko/flask-sqlalchemy/issues/100
-    # total_smt = query.with_entities(func.count())
-    total = db.execute(func.count(model.id)).scalar()
+    count_query = select(func.count()).select_from(query.order_by(None).subquery())
+    total = db.execute(count_query).scalar()
     return Page(items, page, page_size, total)
